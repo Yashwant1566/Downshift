@@ -1,0 +1,13 @@
+# Dependencies and generated output
+node_modules/
+dist/
+coverage/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# Assignment brief supplied for this project
+/brief.pdf
+/Web Dev Assignment 2026 Credex.pdf
