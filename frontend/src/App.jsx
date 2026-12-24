@@ -9,11 +9,12 @@ import {
 
 /** @typedef {import('./lib/workloadStorage.js').WorkloadLine} WorkloadLine */
 /** @typedef {Exclude<keyof WorkloadLine, 'id'>} WorkloadField */
-/** @typedef {'saving' | 'saved' | 'unavailable'} SaveState */
+/** @typedef {'saving' | 'saved' | 'savedNow' | 'unavailable'} SaveState */
 
 const saveMessages = {
   saving: 'Saving on this device…',
   saved: 'Saved on this device',
+  savedNow: 'Draft saved just now',
   unavailable: 'This browser could not save the draft.',
 }
 
@@ -54,10 +55,14 @@ function App() {
     )
   }
 
+  function saveDraft() {
+    setSaveState(saveWorkloadLines(workloadLines) ? 'savedNow' : 'unavailable')
+  }
+
   /** @param {import('react').FormEvent<HTMLFormElement>} event */
-  function saveDraft(event) {
+  function handleFormSubmit(event) {
     event.preventDefault()
-    setSaveState(saveWorkloadLines(workloadLines) ? 'saved' : 'unavailable')
+    saveDraft()
   }
 
   return (
@@ -117,7 +122,7 @@ function App() {
           </aside>
         </section>
 
-        <form id="workload-editor" onSubmit={saveDraft} className="scroll-mt-5">
+        <form id="workload-editor" onSubmit={handleFormSubmit} className="scroll-mt-5">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <div className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#718075]">01 / Workload input</div>
@@ -159,7 +164,8 @@ function App() {
                 {saveMessages[saveState]}
               </p>
               <button
-                type="submit"
+                type="button"
+                onClick={saveDraft}
                 className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#24563a] px-5 text-sm font-semibold text-white shadow-sm shadow-[#24563a]/15 transition hover:bg-[#1d492f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55896a] sm:w-auto"
               >
                 Save draft
