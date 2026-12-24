@@ -28,7 +28,7 @@
 .field select:disabled { background: var(--color-mist); color: var(--color-muted); cursor: default; }
 .field :is(input, select):hover { border-color: var(--color-cobalt); }
 .field :is(input, select):focus-visible { outline-offset: 1px; }
-details[open] > summary svg:first-child { transform: rotate(180deg); }
+.workload details[open] > summary > svg { transform: rotate(180deg); }
 summary::-webkit-details-marker { display: none; }
 .preview { min-width: 0; }
 .empty-preview { padding: 0 0 28px; }

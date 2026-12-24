@@ -1,0 +1,30 @@
+.results { overflow-wrap: anywhere; }
+.summary-grid, .breakdown { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; }
+.summary-grid { align-items: center; margin: 0 auto 56px; max-width: 580px; }
+.summary-copy h1 { font-size: clamp(1.6rem, 3vw, 2.375rem); }
+.headline-amount { font: 735 clamp(3.5rem, 6vw, 5.25rem)/1.14 var(--font-display); letter-spacing: -.045em; margin: 8px 0 22px; }
+.summary-copy dl > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 0; border-top: 1px solid var(--color-line); }
+.summary-copy dt { color: var(--color-muted); }
+.summary-copy dd { font: 650 1.3rem var(--font-display); letter-spacing: -.025em; text-align: right; }
+.commitment { border-left: 3px solid var(--color-savings); padding: 14px 18px; margin-top: 18px; background: #eff9f6; border-radius: 0 10px 10px 0; font-size: .9375rem; line-height: 1.6; }
+.result-line summary { display: grid; gap: 10px 20px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.result-line summary > span { grid-column: 1; }
+.expand { grid-column: 2; grid-row: 1; }
+.result-line[open] .expand { transform: rotate(180deg); }
+.result-costs { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; font: 550 1.125rem var(--font-display); }
+.result-costs strong { color: var(--color-cobalt); }
+.breakdown { border-top: 1px solid var(--color-line); margin: 20px 0 14px; padding-top: 24px; }
+.breakdown h3 { font-size: 1.35rem; }
+.breakdown strong, .model-cost { font: 680 1.0625rem/1.2 var(--font-display); }
+.model-list { background: var(--color-mist); border-radius: 14px; padding: clamp(14px, 2.1vw, 30px); align-self: start; }
+.rank { font: 650 .9375rem var(--font-display); color: var(--color-cobalt); }
+.model-cost { flex-shrink: 0; color: var(--color-cobalt); max-width: 36%; text-align: right; }
+.source-link, .model-cost:hover { text-decoration: underline; text-underline-offset: 3px; }
+.source-link { color: var(--color-muted); }
+.source-link:hover { color: var(--color-cobalt); }
+@media (min-width: 930px) {
+  .summary-grid { max-width: none; grid-template-columns: 43% 48%; gap: 9%; }
+  .result-line summary { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .result-line summary > span, .expand { grid-column: auto; grid-row: auto; }
+  .breakdown { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 6%; }
+}

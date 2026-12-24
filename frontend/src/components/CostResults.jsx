@@ -1,229 +1,164 @@
-import { MODEL_CATALOG } from '../../../shared/model-catalog.js'
-import { calculateOptimizationPlan } from '../../../shared/cost-engine.js'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Layers } from 'lucide-react'
+import { calculateCurrentCost } from '../../../shared/cost-engine.js'
+import { PRODUCT_CONFIG } from '../../../shared/product-config.js'
+import { money, pricedModels, providers, signed, stackRows, tasks } from '../lib/estimates.js'
+import { CostStack } from './CostStack.jsx'
+import './results.css'
 
-/** @typedef {import('../../../shared/model-catalog.js').ModelRecord} ModelRecord */
-/** @typedef {import('../lib/workloadStorage.js').WorkloadLine} WorkloadLine */
+/** @typedef {import('../lib/estimates.js').Plan} Plan */
+/** @typedef {import('../lib/estimates.js').Rows} Rows */
+/** @typedef {import('../lib/workloadStorage.js').WorkloadLine} Line */
+/** @typedef {ReturnType<typeof import('../lib/estimates.js').evaluateWorkload>} Evaluation */
 
-/** @typedef {object} WorkloadEvaluation
- * @property {WorkloadLine} line
- * @property {ModelRecord | null | undefined} model
- * @property {ReturnType<typeof calculateOptimizationPlan> | null} plan
- * @property {boolean} cacheInputsProvided
- * @property {string | null} issue
- */
-
-const money = new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-})
-
-/** @type {Array<['requestsPerMonth' | 'inputTokensPerRequest' | 'outputTokensPerRequest', string]>} */
-const requiredFields = [
-  ['requestsPerMonth', 'requests per month'],
-  ['inputTokensPerRequest', 'average input tokens'],
-  ['outputTokensPerRequest', 'average output tokens'],
-]
-
-/** @param {string} value */
-function isValidNumber(value) {
-  return value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+/** Compare standalone list costs across providers, without altering the same-provider plan.
+ * @param {Line} line */
+function topModels(line) {
+  const allowed = line.qualityRequirement === 'frontier' ? ['frontier'] :
+    line.qualityRequirement === 'good_enough' ? ['frontier', 'mid'] : ['frontier', 'mid', 'small']
+  return pricedModels
+    .filter(model => allowed.includes(model.taskTiers[line.taskType]?.tier) &&
+      (model.maxPricedInputTokens === null || Number(line.inputTokensPerRequest) <= model.maxPricedInputTokens))
+    .map(model => ({ model, cost: calculateCurrentCost(line, model) }))
+    .sort((a, b) => a.cost - b.cost || a.model.id.localeCompare(b.model.id))
+    .slice(0, 3)
 }
 
-/** @param {number} value */
-function formatMoney(value) {
-  return money.format(value)
-}
-
-/** @param {number} value */
-function formatPercent(value) {
-  return `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`
-}
-
-/** @param {WorkloadLine} line @returns {WorkloadEvaluation} */
-function evaluateWorkload(line) {
-  const model = MODEL_CATALOG.find(
-    (candidate) => candidate.status === 'active' && candidate.provider === line.provider && candidate.id === line.model.trim(),
-  )
-
-  if (!line.provider || !line.model.trim()) {
-    return { line, model: model ?? null, plan: null, cacheInputsProvided: false, issue: 'Choose a provider and a model ID to see a cost estimate.' }
-  }
-  if (!model) {
-    return { line, model: null, plan: null, cacheInputsProvided: false, issue: 'This model has no verified price in the catalog, so Downshift will not estimate its cost.' }
-  }
-
-  const missing = requiredFields.filter(([field]) => !isValidNumber(line[field])).map(([, label]) => label)
-  if (!line.taskType) missing.push('task type')
-  if (!line.qualityRequirement) missing.push('quality requirement')
-  if (missing.length) {
-    return { line, model, plan: null, cacheInputsProvided: false, issue: `Add ${missing.join(', ')} to calculate this workload.` }
-  }
-
-  const cacheInputsProvided =
-    line.cacheHitRatePercent.trim() !== '' &&
-    line.cacheWriteTokensPerMonth.trim() !== '' &&
-    line.cacheStorageTokenHoursPerMonth.trim() !== ''
-  if (line.cacheHitRatePercent.trim() !== '' && (!isValidNumber(line.cacheHitRatePercent) || Number(line.cacheHitRatePercent) > 100)) {
-    return { line, model, plan: null, cacheInputsProvided: false, issue: 'Cache hit rate must be a number from 0 to 100.' }
-  }
-  if (line.cacheWriteTokensPerMonth.trim() !== '' && !isValidNumber(line.cacheWriteTokensPerMonth)) {
-    return { line, model, plan: null, cacheInputsProvided: false, issue: 'Cache write tokens must be a non-negative number.' }
-  }
-  if (line.cacheStorageTokenHoursPerMonth.trim() !== '' && !isValidNumber(line.cacheStorageTokenHoursPerMonth)) {
-    return { line, model, plan: null, cacheInputsProvided: false, issue: 'Cache storage token-hours must be a non-negative number.' }
-  }
-
-  try {
-    const plan = calculateOptimizationPlan(line, MODEL_CATALOG, cacheInputsProvided
-      ? {
-          cacheHitRate: Number(line.cacheHitRatePercent) / 100,
-          cacheWriteTokensPerMonth: Number(line.cacheWriteTokensPerMonth),
-          cacheStorageTokenHours: Number(line.cacheStorageTokenHoursPerMonth),
-        }
-      : {})
-    return { line, model, plan, cacheInputsProvided, issue: null }
-  } catch (error) {
-    return {
-      line,
-      model,
-      plan: null,
-      cacheInputsProvided: false,
-      issue: error instanceof Error ? error.message : 'This workload cannot be estimated with the current catalog.',
-    }
-  }
-}
-
-/** @param {{ lines: import('../lib/workloadStorage.js').WorkloadLine[] }} props */
-export function CostResults({ lines }) {
-  const results = lines.map(evaluateWorkload)
-  const complete = results.flatMap((result) => result.plan ? [result.plan] : [])
-  const allComplete = complete.length === lines.length
-  const totals = complete.reduce((sum, plan) => ({
-    current: sum.current + plan.current.cost,
-    projected: sum.projected + plan.committed.cost,
-  }), { current: 0, projected: 0 })
-  const saved = totals.current - totals.projected
-  const savedPercent = totals.current > 0 ? saved / totals.current : 0
-
+/** @param {{line: Line}} props */
+function ModelList({ line }) {
   return (
-    <section id="cost-estimates" aria-labelledby="cost-estimates-title" className="mt-12 scroll-mt-6">
-      <div className="mb-5">
-        <div className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-[#718075]">02 / Cost estimate</div>
-        <h2 id="cost-estimates-title" className="text-xl font-semibold tracking-[-0.03em] text-[#24352a] sm:text-2xl">
-          Monthly cost outlook
-        </h2>
-        <p className="mt-1.5 max-w-3xl text-sm leading-6 text-[#748177]">
-          Estimates use sourced token prices and your workload inputs. Routing assumes half of eligible traffic can use a small model; cache savings require your hit-rate and write-volume assumptions.
-        </p>
-      </div>
-
-      {allComplete ? (
-        <div className="mb-5 grid gap-3 sm:grid-cols-3">
-          <SummaryCard label="Current monthly cost" value={formatMoney(totals.current)} />
-          <SummaryCard label="Projected after selected levers" value={formatMoney(totals.projected)} featured />
-          <SummaryCard label="Estimated difference" value={`${formatMoney(saved)} (${formatPercent(savedPercent)})`} />
-        </div>
-      ) : (
-        <p className="mb-5 rounded-xl border border-[#e3e9e3] bg-white px-4 py-3 text-sm text-[#68766b]" role="status">
-          Complete each workload line to see an all-workload monthly total. Complete lines below show their own estimates.
-        </p>
-      )}
-
-      <div className="space-y-4">
-        {results.map((result, index) => (
-          <article key={result.line.id} className="rounded-2xl border border-[#e3e9e3] bg-white p-4 shadow-[0_8px_24px_rgba(30,52,38,0.035)] sm:p-6">
-            <div className="flex flex-col gap-2 border-b border-[#edf1ed] pb-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h3 className="font-semibold text-[#24352b]">Workload {index + 1}</h3>
-                {result.model && <p className="mt-1 break-all text-xs text-[#758379]">{result.model.name} · {result.model.id}</p>}
-              </div>
-              {result.model && (
-                <a
-                  href={result.model.pricingSourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-medium text-[#346848] underline decoration-[#acc4af] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55896a]"
-                >
-                  Price checked {result.model.pricingCheckedOn} ↗
-                </a>
-              )}
-            </div>
-
-            {result.issue || !result.plan ? (
-              <p className="mt-4 text-sm leading-6 text-[#68766b]">{result.issue}</p>
-            ) : (
-              <>
-                <dl className="mt-4 grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <CostRow label="Current model" value={result.plan.current.cost} />
-                  <CostRow
-                    label={`Quality tier model · ${result.plan.downgrade.model.name}`}
-                    value={result.plan.downgrade.cost}
-                  />
-                  <CostRow
-                    label={result.plan.routing.model
-                      ? `After 50% routing · ${result.plan.routing.model.name}`
-                      : 'After routing · no eligible split'}
-                    value={result.plan.routing.cost}
-                  />
-                  <CostRow
-                    label="After caching"
-                    value={result.plan.caching.cost}
-                    note={!result.cacheInputsProvided
-                      ? 'Add cache hit rate, write tokens, and storage token-hours to include this lever.'
-                      : result.plan.caching.applied
-                        ? 'Uses your hit rate and write-token estimate.'
-                        : 'No complete cache rates are published for this model.'}
-                  />
-                  <CostRow
-                    label="After batch"
-                    value={result.plan.batch.cost}
-                    note={result.plan.batch.multiplier === null
-                      ? 'No verified batch rate; no batch savings applied.'
-                      : `${result.line.batchableRequestsPercent}% of requests at the sourced batch rate.`}
-                  />
-                  <CostRow
-                    label={`After ${result.plan.committed.discountPercent}% Meterline capacity assumption`}
-                    value={result.plan.committed.cost}
-                    featured
-                  />
-                </dl>
-                <p className="mt-4 border-t border-[#edf1ed] pt-3 text-xs leading-5 text-[#758379]">
-                  {result.plan.routing.model
-                    ? `Routing assumption: ${formatPercent(result.plan.routing.routedShare)} of requests move to ${result.plan.routing.model.name}; the rest stay on ${result.plan.routing.primaryModel.name}. `
-                    : 'No traffic routing was applied. '}
-                  This is a deterministic estimate, not a measured quality or savings guarantee.
-                </p>
-              </>
-            )}
-          </article>
-        ))}
-      </div>
-      <p className="mt-4 text-xs leading-5 text-[#758379]">
-        Prices exclude provider-specific tool charges, taxes, and regional or priority-service premiums. The Meterline capacity discount is a configured scenario assumption, not a provider quote.
+    <section className="model-list">
+      <h3>Top 3 models</h3>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        Lowest list costs across providers for this task and quality tier, before optimizations.
       </p>
+      <ol className="mt-3 divide-y divide-line">
+        {topModels(line).map(({ model, cost }, index) => (
+          <li key={model.id} className="flex items-start gap-3 py-4">
+            <span className="rank">{index + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{model.name}</p>
+              <p className="mt-1 text-sm text-muted">{providers[model.provider]} · <a className="source-link"
+                href={model.taskTiers[line.taskType].sourceUrl} target="_blank" rel="noreferrer">
+                {model.taskTiers[line.taskType].tier} tier
+              </a></p>
+            </div>
+            <a href={model.pricingSourceUrl} target="_blank" rel="noreferrer" className="model-cost"
+              aria-label={`${model.name} ${money(cost)} per month, pricing checked ${model.pricingCheckedOn}`}>
+              {money(cost)} <ArrowUpRight size={14} className="inline" />
+            </a>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-1 text-xs leading-relaxed text-muted">Test quality and latency on your own prompts before switching providers.</p>
     </section>
   )
 }
 
-/** @param {{ label: string, value: string, featured?: boolean }} props */
-function SummaryCard({ label, value, featured = false }) {
+/** @param {{plan: Plan, line: Line}} props */
+function LineChanges({ plan, line }) {
+  const { current, downgrade, routing, caching, batch, committed } = plan
+  const notes = {
+    current: current.model.name,
+    downgrade: current.model.id === downgrade.model.id
+      ? 'Keep the current model. No cheaper match met your quality requirement.'
+      : `Switch to ${downgrade.model.name} for this task.`,
+    routing: routing.model
+      ? `Route ${routing.routedShare * 100}% of requests to ${routing.model.name}. Keep the rest on ${routing.primaryModel.name}.`
+      : 'No eligible split for this model and task.',
+    caching: !line.cacheHitRatePercent
+      ? 'Add cache estimates to include this step.'
+      : caching.applied
+        ? `Use a ${line.cacheHitRatePercent}% hit rate on ${line.repeatedPrefixPercent || '0'}% repeated input, including write and storage charges.`
+        : 'The catalog has no applicable cache pricing.',
+    batch: batch.multiplier === null
+      ? 'No verified batch rate for the primary model.'
+      : `Process ${line.batchableRequestsPercent || '0'}% of requests at the batch rate.`,
+    committed: `Assume ${committed.discountPercent}% off the remaining cost for committed capacity.`,
+  }
   return (
-    <div className={`rounded-2xl border p-4 ${featured ? 'border-[#b9d0bc] bg-[#edf5ed]' : 'border-[#e3e9e3] bg-white'}`}>
-      <p className="text-xs font-medium text-[#6f7d72]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-[-0.04em] text-[#24352a]">{value}</p>
-    </div>
+    <section>
+      <h3>Monthly changes</h3>
+      <ol className="mt-2 divide-y divide-line">
+        {stackRows([plan]).slice(1).map(({ key, label, total, change }) => (
+          <li key={key} className="flex justify-between gap-4 py-3.5">
+            <div>
+              <b>{label}</b>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{notes[key]}</p>
+            </div>
+            <div className="max-w-[44%] shrink-0 text-right">
+              <strong className={change < 0 ? 'text-savings' : ''}>{signed(change)}</strong>
+              <p className="mt-1 text-xs text-muted">{money(total)} left</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
-/** @param {{ label: string, value: number, note?: string, featured?: boolean }} props */
-function CostRow({ label, value, note, featured = false }) {
+/** @param {{plan: Plan, line: Line, index: number}} props */
+function ResultLine({ plan, line, index }) {
   return (
-    <div className={`rounded-xl p-3 ${featured ? 'bg-[#edf5ed]' : 'bg-[#f8faf7]'}`}>
-      <dt className="text-xs font-medium leading-5 text-[#6f7d72]">{label}</dt>
-      <dd className="mt-1 text-lg font-semibold tabular-nums text-[#24352a]">{formatMoney(value)}</dd>
-      {note && <p className="mt-1 text-[11px] leading-4 text-[#758379]">{note}</p>}
+    <details className="panel result-line" open={index === 0}>
+      <summary>
+        <span className="flex items-center gap-2 text-sm font-semibold text-cobalt">
+          <Layers size={17} /> Layer {String(index + 1).padStart(2, '0')}
+        </span>
+        <span className="font-semibold">{plan.current.model.name} · {tasks[line.taskType]}</span>
+        <span className="result-costs">
+          {money(plan.current.cost)} <ArrowRight size={17} />
+          <strong>{money(plan.committed.cost)}</strong>
+        </span>
+        <ChevronDown className="expand" size={21} />
+      </summary>
+      <div className="breakdown">
+        <LineChanges line={line} plan={plan} />
+        <ModelList line={line} />
+      </div>
+      <a className="source-link text-sm" target="_blank" rel="noreferrer" href={plan.current.model.pricingSourceUrl}>
+        {providers[line.provider]} price checked {plan.current.model.pricingCheckedOn} <ArrowUpRight size={14} className="inline" />
+      </a>
+    </details>
+  )
+}
+
+/** @param {{results: Evaluation[], rows: Rows}} props */
+export default function CostResults({ results, rows }) {
+  const start = rows[0].total
+  const final = rows[rows.length - 1].total
+  const beforeCommitment = rows[rows.length - 2].total
+  const saved = start - final
+  const increase = saved < 0
+  return (
+    <div className="shell workspace results">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+        <p className="eyebrow">02 / Results</p>
+        <a className="secondary" href="#workloads"><ArrowLeft size={17} /> Edit workload</a>
+      </div>
+      <div className="summary-grid">
+        <div className="summary-copy">
+          <h1>Estimated monthly {increase ? 'increase' : 'savings'}</h1>
+          <p className={`headline-amount ${saved > 0 ? 'text-savings' : ''}`}>{money(Math.abs(saved))}</p>
+          <dl>
+            <div><dt>Current monthly cost</dt><dd>{money(start)}</dd></div>
+            <div><dt>Optimized monthly cost</dt><dd>{money(final)}</dd></div>
+            <div><dt>Annual {increase ? 'increase' : 'savings'}</dt><dd>{money(Math.abs(saved) * 12)}</dd></div>
+          </dl>
+          <p className="commitment">
+            <b>Without {PRODUCT_CONFIG.brandName}</b>, the monthly estimate is <b>{money(beforeCommitment)}</b>.
+            The green layer assumes a {PRODUCT_CONFIG.committedCapacityDiscountPercent}% discount for committed capacity.
+          </p>
+        </div>
+        <CostStack rows={rows} variant="results" />
+      </div>
+      <h2 className="mb-5 text-3xl">Changes by workload</h2>
+      <div className="space-y-4">
+        {results.map(({ plan, line }, index) => plan &&
+          <ResultLine plan={plan} line={line} index={index} key={line.id} />)}
+      </div>
+      <p className="mt-6 text-sm leading-relaxed text-muted">
+        Estimates assume the same usage each month. Taxes, tool calls, and regional or priority premiums are excluded.
+      </p>
     </div>
   )
 }
