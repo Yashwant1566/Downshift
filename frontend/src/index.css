@@ -112,7 +112,7 @@
 }
 .intro h1 span { position: relative; color: var(--color-cobalt); }
 .intro h1 svg { position: absolute; bottom: -.03em; left: 0; width: 96%; height: .17em; }
-.lead { color: var(--color-muted); font-size: 1rem; margin-inline: auto; max-width: 24em; line-height: 1.55; }
+.lead { color: var(--color-muted); font-size: 1rem; margin-inline: auto; max-width: 24em; line-height: 1.55; text-wrap: balance; }
 .start { margin: 24px auto 0; padding: 15px 22px; gap: 19px; font-size: 1rem; box-shadow: var(--shadow-2); }
 .privacy { justify-content: center; color: var(--color-muted); font-size: .8rem; margin-top: 15px; gap: 7px; }
 .providers { text-align: center; border-top: 1px solid var(--color-line); padding-block: 30px; }

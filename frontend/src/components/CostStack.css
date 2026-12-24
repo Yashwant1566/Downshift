@@ -58,19 +58,33 @@
   position: relative;
   transform: translateZ(1px);
 }
+.plate::before {
+  content: '';
+  position: absolute;
+  width: 66%;
+  aspect-ratio: 1;
+  top: 3%;
+  left: 17%;
+  border-radius: 7%;
+  background: rgb(20 33 61 / .08);
+  box-shadow: 0 4px 4cqw 1.5cqw rgb(20 33 61 / .22);
+  transform: rotateX(62deg) rotateZ(45deg);
+  z-index: -1;
+}
 .plate path { pointer-events: visiblePainted; }
 .plate-position:hover + .callout .callout-copy { background: white; box-shadow: var(--shadow-1); }
 .plate svg {
   display: block;
   width: 100%;
-  filter: drop-shadow(0 1.75cqw 1.45cqw rgb(20 33 61 / .21));
 }
 .plate-mark {
   position: absolute;
   width: 33%;
   left: 33.5%;
   top: 13.6%;
-  filter: brightness(0) invert(1);
+  aspect-ratio: 1;
+  background: white;
+  mask: url(/favicon.svg) center/contain no-repeat;
   transform: rotateX(53deg);
 }
 .tone-0 { --light: #6188ff; --top: #2f55d4; --side: #264ccc; --shade: #18399e; --rim: #2f55d4; }

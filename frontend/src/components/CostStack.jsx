@@ -40,7 +40,7 @@ function Plate({ index }) {
         </g>
         <path d="M273 116 300 103" stroke="white" strokeOpacity=".62" strokeWidth="3" strokeLinecap="round" />
       </svg>
-      {index === 0 && <img src="/favicon.svg" alt="" className="plate-mark" />}
+      {index === 0 && <span className="plate-mark" />}
     </div>
   )
 }
@@ -155,10 +155,11 @@ export function CostStack({ rows, variant }) {
                     <Plate index={i} />
                   </motion.label>
                   <button type="button" id={id + key} className="callout" aria-describedby={id + '-help'}
+                    aria-labelledby={id + key + '-text'}
                     aria-pressed={active} aria-current={selected ? 'step' : undefined}
                     onClick={() => { setPlaying(false); setPosition(selected ? i : i + 1) }}>
                     <span className="leader" aria-hidden="true" />
-                    <span className="callout-copy">
+                    <span className="callout-copy" id={id + key + '-text'}>
                       <span className="step-name">
                         {label}{committed && <span className="sr-only"> capacity discount of {PRODUCT_CONFIG.committedCapacityDiscountPercent}%</span>}
                       </span>
