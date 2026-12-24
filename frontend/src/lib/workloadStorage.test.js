@@ -34,6 +34,9 @@ describe('workload draft storage', () => {
       qualityRequirement: '',
       repeatedPrefixPercent: '0',
       batchableRequestsPercent: '0',
+      cacheHitRatePercent: '',
+      cacheWriteTokensPerMonth: '',
+      cacheStorageTokenHoursPerMonth: '',
     })
   })
 

@@ -123,7 +123,10 @@ export function calculateCachingCost(workload, model, options) {
   if (options.cacheHitRate < 0 || options.cacheHitRate > 1) throw new RangeError('cacheHitRate must be between 0 and 1')
   const requestShare = options.requestShare ?? 1
   const volume = tokenVolumes(workload, requestShare)
-  if (prices.cachedInputPerMillion === null || prices.cacheWritePerMillion === null) {
+  if (
+    prices.cachedInputPerMillion === null ||
+    (prices.cacheStoragePerMillionTokenHour !== null && options.cacheStorageTokenHours === undefined)
+  ) {
     return { cost: calculateCurrentCost(workload, model, requestShare), readTokens: 0, writeTokens: 0, storageCost: 0, applied: false }
   }
   const readTokens = volume.inputTokens * volume.repeatedPrefixShare * options.cacheHitRate
@@ -132,7 +135,9 @@ export function calculateCachingCost(workload, model, options) {
   const uncachedTokens = volume.inputTokens - readTokens - writeTokens
   const regularCost = uncachedTokens * prices.inputPerMillion / MILLION
   const readCost = readTokens * prices.cachedInputPerMillion / MILLION
-  const writeCost = writeTokens * prices.cacheWritePerMillion / MILLION
+  // Providers without a separate write rate bill the initial/miss write at the ordinary input rate.
+  const writePrice = prices.cacheWritePerMillion ?? prices.inputPerMillion
+  const writeCost = writeTokens * writePrice / MILLION
   const outputCost = volume.outputTokens * prices.outputPerMillion / MILLION
   const storageTokenHours = numeric(options.cacheStorageTokenHours, 'cacheStorageTokenHours')
   const storageCost = prices.cacheStoragePerMillionTokenHour === null
@@ -205,7 +210,12 @@ export function calculateOptimizationPlan(workload, models, options = {}) {
   return {
     current: { model: current, cost: baseline },
     downgrade: { model: downgrade.model, cost: downgrade.cost },
-    routing: { model: routed.routeModel, routedShare: routed.routedShare, cost: routed.cost },
+    routing: {
+      model: routed.routeModel,
+      primaryModel: routed.primaryModel,
+      routedShare: routed.routedShare,
+      cost: routed.cost,
+    },
     caching: { cost: cachedCost, applied: cacheApplied },
     batch: { multiplier: batchMultiplier, cost: batchCost },
     committed: { discountPercent: PRODUCT_CONFIG.committedCapacityDiscountPercent, cost: finalCost },

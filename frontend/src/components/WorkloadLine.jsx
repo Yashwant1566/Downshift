@@ -1,6 +1,7 @@
 /** @typedef {import('../lib/workloadStorage.js').WorkloadLine} WorkloadLine */
 /** @typedef {Exclude<keyof WorkloadLine, 'id'>} WorkloadField */
 /** @typedef {(id: string, field: WorkloadField, value: string) => void} UpdateWorkloadLine */
+import { MODEL_CATALOG } from '../../../shared/model-catalog.js'
 
 const PROVIDERS = [
   ['openai', 'OpenAI'],
@@ -36,6 +37,10 @@ const fieldClassName =
 export function WorkloadLine({ line, index, count, onUpdate, onRemove }) {
   /** @param {string} name */
   const fieldId = (name) => `workload-${line.id}-${name}`
+  const modelListId = fieldId('known-models')
+  const knownModels = MODEL_CATALOG.filter(
+    (model) => model.status === 'active' && model.provider === line.provider,
+  )
 
   return (
     <fieldset className="rounded-2xl border border-[#e3e9e3] bg-white p-4 shadow-[0_8px_24px_rgba(30,52,38,0.035)] sm:p-6">
@@ -84,21 +89,27 @@ export function WorkloadLine({ line, index, count, onUpdate, onRemove }) {
         </label>
 
         <label className="block text-sm font-medium text-[#34453a]">
-          Current model
+          Current model ID
           <input
             id={fieldId('model')}
             type="text"
             value={line.model}
             onChange={(event) => onUpdate(line.id, 'model', event.target.value)}
-            placeholder="Enter the exact model name"
+            placeholder="Choose or enter a model ID"
             autoComplete="off"
+            list={modelListId}
             className={fieldClassName}
           />
+          <datalist id={modelListId}>
+            {knownModels.map((model) => (
+              <option key={model.id} value={model.id}>{model.name}</option>
+            ))}
+          </datalist>
         </label>
       </div>
 
       <p className="mt-2 text-xs leading-5 text-[#758379]">
-        Use the model name from your provider account. This form does not assume a model catalog or price.
+        Choose a suggested API model ID or enter your exact ID. Estimates are available only when it matches a sourced catalog entry.
       </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -221,6 +232,61 @@ export function WorkloadLine({ line, index, count, onUpdate, onRemove }) {
             </div>
             <span id={fieldId('batchableHelp')} className="mt-1 block text-xs font-normal leading-5 text-[#758379]">
               Portion of requests that are not time-sensitive.
+            </span>
+          </label>
+          <label className="block text-sm font-medium text-[#34453a]">
+            Cache hit rate assumption
+            <div className="relative">
+              <input
+                id={fieldId('cacheHitRatePercent')}
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                inputMode="numeric"
+                value={line.cacheHitRatePercent}
+                onChange={(event) => onUpdate(line.id, 'cacheHitRatePercent', event.target.value)}
+                aria-describedby={fieldId('cacheHitHelp')}
+                className={`${fieldClassName} pr-10`}
+              />
+              <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[#7c897f]">%</span>
+            </div>
+            <span id={fieldId('cacheHitHelp')} className="mt-1 block text-xs font-normal leading-5 text-[#758379]">
+              Estimate of repeated-prefix input served from cache. Leave blank to skip cache savings.
+            </span>
+          </label>
+          <label className="block text-sm font-medium text-[#34453a]">
+            Cache write tokens / month
+            <input
+              id={fieldId('cacheWriteTokensPerMonth')}
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              value={line.cacheWriteTokensPerMonth}
+              onChange={(event) => onUpdate(line.id, 'cacheWriteTokensPerMonth', event.target.value)}
+              aria-describedby={fieldId('cacheWriteHelp')}
+              className={fieldClassName}
+            />
+            <span id={fieldId('cacheWriteHelp')} className="mt-1 block text-xs font-normal leading-5 text-[#758379]">
+              Monthly tokens written into prompt cache. Enter 0 if there are no billed writes.
+            </span>
+          </label>
+          <label className="block text-sm font-medium text-[#34453a]">
+            Cache storage token-hours / month
+            <input
+              id={fieldId('cacheStorageTokenHoursPerMonth')}
+              type="number"
+              min="0"
+              step="1"
+              inputMode="numeric"
+              value={line.cacheStorageTokenHoursPerMonth}
+              onChange={(event) => onUpdate(line.id, 'cacheStorageTokenHoursPerMonth', event.target.value)}
+              aria-describedby={fieldId('cacheStorageHelp')}
+              className={fieldClassName}
+            />
+            <span id={fieldId('cacheStorageHelp')} className="mt-1 block text-xs font-normal leading-5 text-[#758379]">
+              Cached tokens multiplied by hours stored. Enter 0 if the provider does not charge storage.
             </span>
           </label>
         </div>

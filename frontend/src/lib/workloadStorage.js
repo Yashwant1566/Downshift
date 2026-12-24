@@ -10,6 +10,9 @@
  * @property {string} qualityRequirement
  * @property {string} repeatedPrefixPercent
  * @property {string} batchableRequestsPercent
+ * @property {string} cacheHitRatePercent
+ * @property {string} cacheWriteTokensPerMonth
+ * @property {string} cacheStorageTokenHoursPerMonth
  */
 
 export const WORKLOAD_STORAGE_KEY = 'downshift.workloads.v1'
@@ -38,6 +41,9 @@ export function createWorkloadLine(id = createWorkloadId()) {
     qualityRequirement: '',
     repeatedPrefixPercent: '0',
     batchableRequestsPercent: '0',
+    cacheHitRatePercent: '',
+    cacheWriteTokensPerMonth: '',
+    cacheStorageTokenHoursPerMonth: '',
   }
 }
 
@@ -61,7 +67,10 @@ function isWorkloadLine(value) {
     typeof line.taskType === 'string' &&
     typeof line.qualityRequirement === 'string' &&
     typeof line.repeatedPrefixPercent === 'string' &&
-    typeof line.batchableRequestsPercent === 'string'
+    typeof line.batchableRequestsPercent === 'string' &&
+    (line.cacheHitRatePercent === undefined || typeof line.cacheHitRatePercent === 'string') &&
+    (line.cacheWriteTokensPerMonth === undefined || typeof line.cacheWriteTokensPerMonth === 'string') &&
+    (line.cacheStorageTokenHoursPerMonth === undefined || typeof line.cacheStorageTokenHoursPerMonth === 'string')
   )
 }
 
@@ -77,7 +86,12 @@ export function loadWorkloadLines(storage) {
     /** @type {unknown} */
     const parsed = JSON.parse(saved)
     if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isWorkloadLine)) {
-      return parsed
+      return parsed.map((line) => ({
+        ...line,
+        cacheHitRatePercent: line.cacheHitRatePercent ?? '',
+        cacheWriteTokensPerMonth: line.cacheWriteTokensPerMonth ?? '',
+        cacheStorageTokenHoursPerMonth: line.cacheStorageTokenHoursPerMonth ?? '',
+      }))
     }
   } catch {
     return [createWorkloadLine()]

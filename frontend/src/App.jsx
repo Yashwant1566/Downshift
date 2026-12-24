@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PRODUCT_CONFIG } from '../../shared/product-config.js'
+import { CostResults } from './components/CostResults.jsx'
 import { WorkloadLine as WorkloadLineCard } from './components/WorkloadLine.jsx'
 import {
   createWorkloadLine,
@@ -163,6 +164,12 @@ function App() {
               <p className="min-h-5 text-xs text-[#6f7d72] sm:mr-2" role="status" aria-live="polite">
                 {saveMessages[saveState]}
               </p>
+              <a
+                href="#cost-estimates"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-[#d2dfd3] bg-white px-4 text-sm font-semibold text-[#346848] transition hover:bg-[#f4f8f3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#55896a] sm:w-auto"
+              >
+                View estimates
+              </a>
               <button
                 type="button"
                 onClick={saveDraft}
@@ -176,6 +183,8 @@ function App() {
             </div>
           </div>
         </form>
+
+        <CostResults lines={workloadLines} />
 
         <footer className="mt-9 flex flex-col gap-2 border-t border-[#e0e7e0] pt-5 text-xs leading-5 text-[#758379] sm:flex-row sm:items-center sm:justify-between">
           <p>Inputs are saved locally on this device until you clear this site’s browser data.</p>
