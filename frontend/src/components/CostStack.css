@@ -51,13 +51,15 @@
   position: absolute;
   width: 52%;
   left: 4%;
-  transform-style: preserve-3d;
+  pointer-events: none;
+  cursor: pointer;
 }
 .plate {
   position: relative;
   transform: translateZ(1px);
-  transform-style: preserve-3d;
 }
+.plate path { pointer-events: visiblePainted; }
+.plate-position:hover + .callout .callout-copy { background: white; box-shadow: var(--shadow-1); }
 .plate svg {
   display: block;
   width: 100%;
@@ -69,7 +71,7 @@
   left: 33.5%;
   top: 13.6%;
   filter: brightness(0) invert(1);
-  transform: translateZ(2px) rotateX(53deg);
+  transform: rotateX(53deg);
 }
 .tone-0 { --light: #6188ff; --top: #2f55d4; --side: #264ccc; --shade: #18399e; --rim: #2f55d4; }
 .tone-1 { --light: #91b4ff; --top: #648cf8; --side: #5279e8; --shade: #345bc6; --rim: #5a83f9; }

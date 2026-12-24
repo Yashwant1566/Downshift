@@ -147,14 +147,14 @@ export function CostStack({ rows, variant }) {
               return (
                 <div key={key} className={`layer ${committed ? 'capacity' : ''}`}
                   style={{ top: `calc(var(--pitch) * ${i} + ${committed ? '2cqw' : '0px'})` }}>
-                  <motion.div
-                    aria-hidden="true" className="plate-position" style={{ zIndex: last - i }}
+                  <motion.label
+                    htmlFor={id + key} aria-hidden="true" className="plate-position" style={{ zIndex: last - i }}
                     initial={false}
                     animate={active ? { x: '0%', y: '0%' } : { x: '14%', y: `${(last - i - 1) * 17}%` }}
                     transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 0.72, 0.23, 1] }}>
                     <Plate index={i} />
-                  </motion.div>
-                  <button type="button" className="callout" aria-describedby={id + '-help'}
+                  </motion.label>
+                  <button type="button" id={id + key} className="callout" aria-describedby={id + '-help'}
                     aria-pressed={active} aria-current={selected ? 'step' : undefined}
                     onClick={() => { setPlaying(false); setPosition(selected ? i : i + 1) }}>
                     <span className="leader" aria-hidden="true" />

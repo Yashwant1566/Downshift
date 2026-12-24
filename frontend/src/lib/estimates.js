@@ -5,6 +5,7 @@ import { PRODUCT_CONFIG } from '../../../shared/product-config.js'
 /** @typedef {import('./workloadStorage.js').WorkloadLine} WorkloadLine */
 /** @typedef {ReturnType<typeof calculateOptimizationPlan>} Plan */
 
+/** @type {Record<string,string>} */
 export const providers = {
   openai: 'OpenAI',
   anthropic: 'Anthropic',
@@ -13,6 +14,7 @@ export const providers = {
   deepseek: 'DeepSeek',
   together: 'Together AI',
 }
+/** @type {Record<string,string>} */
 export const tasks = {
   chat: 'Chat',
   classification_extraction: 'Classification / extraction',
@@ -21,6 +23,7 @@ export const tasks = {
   rag_qa: 'RAG / Q&A',
   agentic_multi_step: 'Agentic / multi-step',
 }
+/** @type {Record<string,string>} */
 export const qualities = {
   frontier: 'Must stay frontier',
   good_enough: 'Good enough is fine',
