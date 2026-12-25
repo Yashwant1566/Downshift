@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { animate, motion, useReducedMotion } from 'motion/react'
+import { animate, useReducedMotion } from 'motion/react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Layers, RotateCcw, Table2 } from 'lucide-react'
 import { money, percentChange, signed } from '../lib/estimates.js'
 import { PRODUCT_CONFIG } from '../../../shared/product-config.js'
@@ -88,33 +88,42 @@ export function CostStack({ rows, variant }) {
   const reduced = !!useReducedMotion()
   const last = rows.length - 1
   const [table, setTable] = useState(false)
-  const [playing, setPlaying] = useState(variant === 'results' && !reduced)
-  const [position, setPosition] = useState(playing ? 0 : last)
-  const step = reduced && playing ? last : position
+  const stack = useRef(/** @type {HTMLElement | null} */ (null))
+  const [playback, setPlayback] = useState(variant === 'results' && !reduced ? 'waiting' : 'idle')
+  const [position, setPosition] = useState(playback === 'waiting' ? 0 : last)
+  const step = reduced && playback !== 'idle' ? last : position
   const start = rows[0].total
   const total = rows[step].total
   const change = percentChange(start, total)
   const id = useId()
 
   useEffect(() => {
-    if (!playing) return
+    if (playback === 'idle') return
+    // On mobile the figures come first. Save the one reveal until the stack is in view.
+    if (playback === 'waiting' && !reduced && stack.current && 'IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.intersectionRatio >= 0.6) setPlayback('running')
+      }, { threshold: 0.6 })
+      observer.observe(stack.current)
+      return () => observer.disconnect()
+    }
     const timer = window.setTimeout(() => {
       if (reduced || position === last) {
-        setPlaying(false)
+        setPlayback('idle')
         setPosition(last)
       } else setPosition(position + 1)
     }, reduced ? 0 : 540)
     return () => window.clearTimeout(timer)
-  }, [playing, position, last, reduced])
+  }, [playback, position, last, reduced])
 
   function replay() {
     setTable(false)
-    setPlaying(!reduced)
+    setPlayback(reduced ? 'idle' : 'running')
     setPosition(reduced ? last : 0)
   }
 
   return (
-    <section className={`cost-stack stack-${variant}`} aria-labelledby={id}>
+    <section ref={stack} className={`cost-stack stack-${variant}`} aria-labelledby={id}>
       <div className="stack-toolbar">
         <h2 id={id} className={variant === 'example' ? 'example-label' : 'stack-title'}>
           {variant === 'example' ? 'Example' : variant === 'preview' ? 'Live preview' : 'Cost stack'}
@@ -147,17 +156,17 @@ export function CostStack({ rows, variant }) {
               return (
                 <div key={key} className={`layer ${committed ? 'capacity' : ''}`}
                   style={{ top: `calc(var(--pitch) * ${i} + ${committed ? '2cqw' : '0px'})` }}>
-                  <motion.label
-                    htmlFor={id + key} aria-hidden="true" className="plate-position" style={{ zIndex: last - i }}
-                    initial={false}
-                    animate={active ? { x: '0%', y: '0%' } : { x: '14%', y: `${(last - i - 1) * 17}%` }}
-                    transition={{ duration: reduced ? 0 : 0.4, ease: [0.22, 0.72, 0.23, 1] }}>
+                  <label htmlFor={id + key} aria-hidden="true" className="plate-position"
+                    style={{
+                      zIndex: last - i,
+                      transform: active ? 'translate3d(0, 0, 0)' : `translate3d(14%, ${(last - i - 1) * 17}%, 0)`,
+                    }}>
                     <Plate index={i} />
-                  </motion.label>
+                  </label>
                   <button type="button" id={id + key} className="callout" aria-describedby={id + '-help'}
                     aria-labelledby={id + key + '-text'}
                     aria-pressed={active} aria-current={selected ? 'step' : undefined}
-                    onClick={() => { setPlaying(false); setPosition(selected ? i : i + 1) }}>
+                    onClick={() => { setPlayback('idle'); setPosition(selected ? i : i + 1) }}>
                     <span className="leader" aria-hidden="true" />
                     <span className="callout-copy" id={id + key + '-text'}>
                       <span className="step-name">
@@ -186,7 +195,7 @@ export function CostStack({ rows, variant }) {
         </div>
       </div>
       <span className="sr-only" role="status">
-        {!playing && `${rows[step].label}, ${money(total)} per month`}
+        {playback === 'idle' && `${rows[step].label}, ${money(total)} per month`}
       </span>
     </section>
   )

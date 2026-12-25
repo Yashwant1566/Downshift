@@ -54,9 +54,12 @@
   pointer-events: none;
   cursor: pointer;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .plate-position { transition: transform .4s cubic-bezier(.22, .72, .23, 1); }
+}
 .plate {
   position: relative;
-  transform: translateZ(1px);
+  isolation: isolate;
 }
 .plate::before {
   content: '';
