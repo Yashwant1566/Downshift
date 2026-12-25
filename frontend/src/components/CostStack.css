@@ -39,11 +39,7 @@
 .drafting-grid {
   position: absolute;
   inset: -12% -5% -10% -10%;
-  background-image:
-    linear-gradient(25.2deg, transparent 49.45%, #dbe2f1 49.5% 50.5%, transparent 50.55%),
-    linear-gradient(-25.2deg, transparent 49.45%, #dbe2f1 49.5% 50.5%, transparent 50.55%);
-  background-size: 13cqw 6.12cqw;
-  mask-image: radial-gradient(ellipse 57% 64% at 40% center, #000 28%, transparent 90%);
+  background: url('../assets/isometric-grid.svg') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 .layer { position: absolute; width: 100%; left: 0; }
@@ -57,38 +53,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .plate-position { transition: transform .4s cubic-bezier(.22, .72, .23, 1); }
 }
-.plate {
-  position: relative;
-  isolation: isolate;
-}
-.plate::before {
-  content: '';
-  position: absolute;
-  width: 66%;
-  aspect-ratio: 1;
-  top: 3%;
-  left: 17%;
-  border-radius: 7%;
-  background: rgb(20 33 61 / .08);
-  box-shadow: 0 4px 4cqw 1.5cqw rgb(20 33 61 / .22);
-  transform: rotateX(62deg) rotateZ(45deg);
-  z-index: -1;
-}
-.plate path { pointer-events: visiblePainted; }
+.plate svg > path { pointer-events: visiblePainted; }
 .plate-position:hover + .callout .callout-copy { background: white; box-shadow: var(--shadow-1); }
 .plate svg {
   display: block;
   width: 100%;
-}
-.plate-mark {
-  position: absolute;
-  width: 33%;
-  left: 33.5%;
-  top: 13.6%;
-  aspect-ratio: 1;
-  background: white;
-  mask: url(/favicon.svg) center/contain no-repeat;
-  transform: rotateX(53deg);
+  overflow: visible;
 }
 .tone-0 { --light: #6188ff; --top: #2f55d4; --side: #264ccc; --shade: #18399e; --rim: #2f55d4; }
 .tone-1 { --light: #91b4ff; --top: #648cf8; --side: #5279e8; --shade: #345bc6; --rim: #5a83f9; }

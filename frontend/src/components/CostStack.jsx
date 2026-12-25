@@ -30,6 +30,13 @@ function Plate({ index }) {
             <stop offset="1" stopColor="var(--shade)" />
           </linearGradient>
         </defs>
+        <g fill="var(--color-ink)" stroke="var(--color-ink)" strokeLinejoin="round"
+          transform="translate(8 38) scale(.95)" pointerEvents="none">
+          <path d={face} strokeWidth="30" opacity=".02" />
+          <path d={face} strokeWidth="20" opacity=".035" />
+          <path d={face} strokeWidth="10" opacity=".055" />
+          <path d={face} opacity=".085" />
+        </g>
         <path d="M0 78 H320 V103 Q320 107 312 111 L172 177 Q160 183 148 177 L8 111 Q0 107 0 103Z"
           fill={`url(#${uid}sides)`} />
         <path d={face} fill={`url(#${uid}surface)`} />
@@ -39,8 +46,8 @@ function Plate({ index }) {
           <circle r="2.5" /><circle cx="10" r="2.5" opacity=".7" /><circle cx="20" r="2.5" opacity=".4" />
         </g>
         <path d="M273 116 300 103" stroke="white" strokeOpacity=".62" strokeWidth="3" strokeLinecap="round" />
+        {index === 0 && <path fill="white" d="M110 53 160 68 210 53V69L160 84 110 69ZM110 76 160 91 210 76V92L160 107 110 92Z" />}
       </svg>
-      {index === 0 && <span className="plate-mark" />}
     </div>
   )
 }
@@ -159,7 +166,7 @@ export function CostStack({ rows, variant }) {
                   <label htmlFor={id + key} aria-hidden="true" className="plate-position"
                     style={{
                       zIndex: last - i,
-                      transform: active ? 'translate3d(0, 0, 0)' : `translate3d(14%, ${(last - i - 1) * 17}%, 0)`,
+                      transform: active ? 'none' : `translate3d(14%, ${(last - i - 1) * 17}%, 0)`,
                     }}>
                     <Plate index={i} />
                   </label>
