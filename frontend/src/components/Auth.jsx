@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
+import { apiUrl } from '../lib/api.js'
 
 /**
  * @param {{
@@ -21,10 +22,10 @@ export function Auth({ onAuthenticated, initialError = '' }) {
     setError('')
 
     try {
-      const response = await fetch(`/api/auth/${mode === 'signup' ? 'signup' : 'login'}`, {
+      const response = await fetch(apiUrl(`/api/auth/${mode === 'signup' ? 'signup' : 'login'}`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       })
       let result

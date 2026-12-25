@@ -1,4 +1,13 @@
-# React + Vite
+# Frontend
+
+Set `VITE_API_BASE` in `frontend/.env` to the backend origin, without an `/api` suffix.
+Copy `.env.example` as a starting point. Leave the value empty to use the Vite
+development proxy at `http://localhost:3000`.
+
+Vite embeds `VITE_` variables into the browser bundle, so use this only for public
+configuration such as the API origin; never put secrets in this file.
+
+## React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
