@@ -22,7 +22,7 @@ export function Landing() {
           </svg></span></h1>
           <p className="lead">See how much you could save with smarter model choices, routing, caching, and batching.</p>
           <a href="#workloads" className="primary start">Analyze my workload <ArrowRight size={21} /></a>
-          <p className="privacy"><LockKeyhole size={15} /> No sign-up. Your data stays in your browser.</p>
+          <p className="privacy"><LockKeyhole size={15} /> Your workload drafts stay in this browser.</p>
         </section>
         {plan ? <CostStack variant="example" rows={stackRows([plan])} /> : <p>Example pricing unavailable.</p>}
       </div>

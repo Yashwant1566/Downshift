@@ -3,6 +3,7 @@ import { BookOpen, Database } from 'lucide-react'
 import { Landing } from './components/Landing.jsx'
 import { InfoDialog } from './components/InfoDialog.jsx'
 import { Editor } from './components/Editor.jsx'
+import { Auth } from './components/Auth.jsx'
 import { loadWorkloadLines, saveWorkloadLines } from './lib/workloadStorage.js'
 import { evaluateWorkload, stackRows } from './lib/estimates.js'
 
@@ -15,6 +16,9 @@ function route() {
 function App() {
   const [page, setPage] = useState(route)
   const [topic, setTopic] = useState('')
+  const [user, setUser] = useState(/** @type {{id: string, email: string} | null} */ (null))
+  const [authLoading, setAuthLoading] = useState(true)
+  const [authError, setAuthError] = useState('')
   const [lines, setLines] = useState(loadWorkloadLines)
   const [saved, setSaved] = useState('')
   const main = useRef(/** @type {HTMLElement | null} */ (null))
@@ -23,6 +27,33 @@ function App() {
   const plans = results.flatMap(result => result.plan ? [result.plan] : [])
   const ready = plans.length === lines.length
   const view = page === 'results' && ready ? 'results' : ['results', 'workloads'].includes(page) ? 'workloads' : 'home'
+
+  useEffect(() => {
+    let active = true
+    async function loadSession() {
+      try {
+        const response = await fetch('/api/auth/me', { credentials: 'same-origin' })
+        if (!active) return
+        if (response.status === 401) {
+          setUser(null)
+          return
+        }
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error ?? 'Unable to verify your session.')
+        setUser(result.user)
+        setAuthError('')
+      } catch {
+        if (active) {
+          setAuthError('Could not connect to Downshift. Check the API connection and retry.')
+          setUser(null)
+        }
+      } finally {
+        if (active) setAuthLoading(false)
+      }
+    }
+    loadSession()
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     function navigate() {
@@ -47,6 +78,25 @@ function App() {
     setLines(next)
   }
 
+  async function signOut() {
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      if (!response.ok) throw new Error('Unable to sign out.')
+      setUser(null)
+    } catch {
+      setAuthError('Could not sign out. Please check your connection and try again.')
+    }
+  }
+
+  /** @param {{id: string, email: string}} signedInUser */
+  function onAuthenticated(signedInUser) {
+    setUser(signedInUser)
+    setAuthError('')
+  }
+
   return (
     <>
       <a className="sr-only z-50 rounded-md bg-white p-3 focus:not-sr-only focus:fixed focus:top-3 focus:left-4"
@@ -56,25 +106,36 @@ function App() {
           <a href="#home" aria-label="Downshift home" className="brand">
             <img src="/favicon.svg" alt="" width="35" height="35" />Downshift
           </a>
-          <nav aria-label="Information">
-            <button className="nav-action" onClick={() => setTopic('guide')} aria-haspopup="dialog">
-              <BookOpen size={17} />How it works
-            </button>
-            <button className="nav-action" onClick={() => setTopic('sources')} aria-haspopup="dialog">
-              <Database size={17} />Pricing<span className="-ml-1 hidden sm:inline">sources</span>
-            </button>
-          </nav>
+          {user && (
+            <nav aria-label="Account and information">
+              <button className="nav-action" onClick={() => setTopic('guide')} aria-haspopup="dialog">
+                <BookOpen size={17} />How it works
+              </button>
+              <button className="nav-action" onClick={() => setTopic('sources')} aria-haspopup="dialog">
+                <Database size={17} />Pricing<span className="-ml-1 hidden sm:inline">sources</span>
+              </button>
+              <span className="account-email">{user.email}</span>
+              <button className="nav-action sign-out" onClick={signOut}>Sign out</button>
+            </nav>
+          )}
         </div>
       </header>
       <main tabIndex={-1} id="main" className="outline-none" ref={main}>
-        {view === 'home' && <Landing />}
-        {view === 'workloads' && <Editor results={results} rows={plans.length ? stackRows(plans) : null}
-          onChange={save} saveDraft={() => save(lines)} saved={saved} />}
-        {view === 'results' && (
-          <Suspense fallback={<p className="shell py-16" role="status">Loading cost results…</p>}>
-            <CostResults results={results} rows={stackRows(plans)} />
-          </Suspense>
-        )}
+        {authLoading
+          ? <p className="shell py-16" role="status">Checking your session…</p>
+          : !user
+            ? <Auth initialError={authError} onAuthenticated={onAuthenticated} />
+            : <>
+              {authError && <p className="auth-error auth-global" role="alert">{authError}</p>}
+              {view === 'home' && <Landing />}
+              {view === 'workloads' && <Editor results={results} rows={plans.length ? stackRows(plans) : null}
+                onChange={save} saveDraft={() => save(lines)} saved={saved} />}
+              {view === 'results' && (
+                <Suspense fallback={<p className="shell py-16" role="status">Loading cost results…</p>}>
+                  <CostResults results={results} rows={stackRows(plans)} />
+                </Suspense>
+              )}
+            </>}
       </main>
       {topic && <InfoDialog topic={topic} close={() => setTopic('')} />}
     </>
